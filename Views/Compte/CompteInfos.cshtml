@@ -1,0 +1,227 @@
+@model BanqueApp.ViewModels.CompteDetailsViewModel
+@{
+    var compte = Model?.Compte;
+    var paged = Model?.TransactionsPaged;
+    var filter = Model?.FilterType ?? "";
+}
+
+<style>
+    body { font-family: Arial, sans-serif; background:#f5f7fb; color:#222; }
+    .container { max-width:1100px; margin:24px auto; padding:16px; }
+    .card { background:#fff; border-radius:8px; padding:16px; box-shadow:0 2px 6px rgba(0,0,0,0.04); }
+    .row { display:flex; gap:16px; flex-wrap:wrap; }
+    .col-left { flex: 0 0 320px; }
+    .col-right { flex: 1; min-width:300px; }
+    .label { font-size:13px; color:#666; }
+    .value { font-weight:600; font-size:16px; margin-bottom:6px; }
+    .stat-item { margin-bottom:8px; }
+    table { width:100%; border-collapse:collapse; margin-top:8px; }
+    th, td { padding:10px 8px; text-align:left; border-bottom:1px solid #eee; font-size:14px; }
+    th { background:#fafafa; font-weight:700; }
+    .btn { padding:8px 12px; border-radius:6px; border:none; cursor:pointer; }
+    .btn-light { background:#f3f4f6; color:#111; }
+    .btn-primary { background:#0d6efd; color:white; }
+    .pill-depot { background:#28a745; color:white; padding:4px 8px; border-radius:6px; font-size:13px; }
+    .pill-retrait { background:#dc3545; color:white; padding:4px 8px; border-radius:6px; font-size:13px; }
+    .filter-links a { margin-right:12px; color:#0d6efd; text-decoration:none; }
+    .filter-links a.active { font-weight:700; color:#0b5ed7; }
+    .pagination { display:flex; align-items:center; gap:10px; margin-top:10px; }
+    @@media (max-width:900px) {
+        .row { flex-direction:column; }
+        .col-left { width:100%; }
+    }
+</style>
+
+<div class="container">
+    <div>
+        <div asp-validation-summary="All" class="text-danger"></div>
+    </div>
+
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h2 style="margin:0;">Détails du compte</h2>
+        <div>
+            <form method="post" asp-controller="Compte" asp-action="Details" style="display:inline;">
+                @Html.AntiForgeryToken()
+                <input type="text" name="numero" id="numero" placeholder="Rechercher un autre compte" style="padding:6px 8px; width:220px;" required />
+                <button class="btn btn-primary" type="submit">OK</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-left">
+            <div class="card">
+                <h4>Informations du compte</h4>
+                <div style="margin-top:10px;">
+                    <div class="label">N° Compte</div>
+                    <div class="value">@compte?.Numero</div>
+
+                    <div class="label">Titulaire</div>
+                    <div class="value">@compte?.Titulaire</div>
+
+                    <div class="label">Type</div>
+                    <div class="value">@compte?.Type.ToString()</div>
+
+                    <div class="label">Solde actuel</div>
+                    <div class="value" style="color:green">@String.Format("{0:N0}", compte?.Solde ?? 0) FCFA</div>
+
+                    <div class="label">Date création</div>
+                    <div class="value">@compte?.DateCreation.ToShortDateString()</div>
+
+                    <div class="label">Statut</div>
+                    <div class="value">@compte?.Statut</div>
+
+                    <div class="label">Date déblocage</div>
+                    <div class="value">@((compte?.DateDeblocage.HasValue == true) ? compte?.DateDeblocage?.ToShortDateString() : "-")</div>
+                </div>
+            </div>
+
+            <div class="card" style="margin-top:12px;">
+                <h4>Statistiques</h4>
+                <div class="stat-item">
+                    <div class="label">Total dépôts</div>
+                    <div class="value" style="color:green">@String.Format("{0:N0}", ViewBag.TotalDepots ?? 0m) FCFA</div>
+                </div>
+                <div class="stat-item">
+                    <div class="label">Total retraits</div>
+                    <div class="value" style="color:red">@String.Format("{0:N0}", ViewBag.TotalRetraits ?? 0m) FCFA</div>
+                </div>
+                <div class="stat-item">
+                    <div class="label">Nombre transactions</div>
+                    <div class="value">@ViewBag.NbTrans</div>
+                </div>
+                <div class="stat-item">
+                    <div class="label">Dernière transaction</div>
+                    <div class="value">@(((DateTime?)ViewBag.Derniere)?.ToShortDateString() ?? "-")</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-right">
+            <div class="card">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <h4 style="margin:0;">Historique des transactions</h4>
+                    <div>
+                        <button class="btn btn-light" disabled>Exporter</button>
+                    </div>
+                </div>
+
+                <div style="margin-top:12px;" class="filter-links">
+                    @{
+                        string current = filter ?? "";
+                    }
+                    <a href="javascript:applyFilter('')" class="@(String.IsNullOrEmpty(current) ? "active" : "")">Tous</a>
+                    <a href="javascript:applyFilter('Depot')" class="@(current=="Depot" ? "active" : "")">Dépôts</a>
+                    <a href="javascript:applyFilter('Retrait')" class="@(current=="Retrait" ? "active" : "")">Retraits</a>
+                </div>
+
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Réf</th>
+                            <th>Date</th>
+                            <th>Type</th>
+                            <th>Montant</th>
+                            <th>Solde après</th>
+                            <th>Description</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (paged == null || !paged.Items.Any())
+                        {
+                            <tr><td colspan="6">Aucune transaction trouvée.</td></tr>
+                        }
+                        else
+                        {
+                            foreach (var tx in paged.Items)
+                            {
+                                <tr>
+                                    <td>@tx.Reference</td>
+                                    <td>@tx.Date.ToShortDateString()</td>
+                                    <td>
+                                        @if (tx.Type.ToString() == "Depot")
+                                        {
+                                            <span class="pill-depot">Dépôt</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="pill-retrait">Retrait</span>
+                                        }
+                                    </td>
+                                    <td style="@(tx.Montant >= 0 ? "color:green" : "color:red")">@String.Format("{0:N0}", tx.Montant) FCFA</td>
+                                    <td>@String.Format("{0:N0}", tx.SoldeApres) FCFA</td>
+                                    <td>@tx.Description</td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+
+                <div class="pagination">
+                    @if (paged != null)
+                    {
+                        if (paged.Page > 1)
+                        {
+                            <form method="post" asp-action="Details" style="display:inline;">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="numero" value="@compte?.Numero" />
+                                <input type="hidden" name="filterType" value="@filter" />
+                                <input type="hidden" name="page" value="@(paged.Page - 1)" />
+                                <button class="btn btn-light" type="submit">Précédent</button>
+                            </form>
+                        }
+
+                        <div>Page @paged.Page / @paged.TotalPages</div>
+
+                        if (paged.Page < paged.TotalPages)
+                        {
+                            <form method="post" asp-action="Details" style="display:inline;">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="numero" value="@compte?.Numero" />
+                                <input type="hidden" name="filterType" value="@filter" />
+                                <input type="hidden" name="page" value="@(paged.Page + 1)" />
+                                <button class="btn btn-light" type="submit">Suivant</button>
+                            </form>
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function applyFilter(type) {
+        var form = document.createElement('form');
+        form.method = 'post';
+        form.action = '/Compte/Details';
+
+        // Add anti-forgery token
+        var token = document.querySelector('input[name="__RequestVerificationToken"]');
+        if (token) {
+            var tokenInput = document.createElement('input');
+            tokenInput.type = 'hidden';
+            tokenInput.name = '__RequestVerificationToken';
+            tokenInput.value = token.value;
+            form.appendChild(tokenInput);
+        }
+
+        var numero = document.createElement('input');
+        numero.name = 'numero';
+        numero.value = '@compte?.Numero';
+        form.appendChild(numero);
+
+        var f = document.createElement('input');
+        f.name = 'filterType';
+        f.value = type;
+        form.appendChild(f);
+
+        var page = document.createElement('input');
+        page.name = 'page';
+        page.value = '1';
+        form.appendChild(page);
+
+        document.body.appendChild(form);
+        form.submit();
+    }
+</script>

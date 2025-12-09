@@ -1,0 +1,42 @@
+@model BanqueApp.ViewModels.CompteDetailsViewModel
+@{
+    ViewData["Title"] = "Détail Compte";
+}
+
+<style>
+    /* small centered box for input */
+    .search-box {
+        max-width: 420px;
+        margin: 40px auto;
+        padding: 18px;
+        border: 1px solid #e0e0e0;
+        border-radius: 8px;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+        background: #fff;
+    }
+    .search-box input[type="text"] { width:100%; padding:10px; font-size:14px; }
+    .search-box button { padding:8px 14px; margin-top:10px; }
+    .error { color: #b00020; margin-top:10px; }
+</style>
+
+<div class="search-box">
+    <h3>Rechercher un compte</h3>
+    <form method="post" asp-controller="Compte" asp-action="Details">
+        @Html.AntiForgeryToken()
+        <label>Numéro de compte</label>
+        <input type="text" name="numero" id="numero" placeholder="Ex : C00123456" required />
+        <div style="text-align:right;">
+            <button class="btn" type="submit" style="background:#0d6efd;color:white;border:none;border-radius:6px;">OK</button>
+        </div>
+    </form>
+
+    @if (!ViewData.ModelState.IsValid)
+    {
+        <div class="error">
+            @foreach (var error in ViewData.ModelState.Values.SelectMany(v => v.Errors))
+            {
+                <div>@error.ErrorMessage</div>
+            }
+        </div>
+    }
+</div>
